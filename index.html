@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Drag-and-Drop Phase Quiz</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Base container size fix: Ensures the frame is centered and controls overall width */
+        .main-frame {
+            max-width: 1000px; 
+        }
+        
+        /* Grid size increase */
+        #quiz-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 15px; /* Increased spacing */
+            width: 960px; /* Width of the grid */
+            height: 650px; /* Increased height */
+            margin: 30px auto; /* Added vertical margin and centered grid within its container */
+        }
+
+        .target-square {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            padding: 12px; 
+            border-radius: 10px; 
+            cursor: pointer;
+            box-shadow: 0 3px 6px rgba(0, 0, 0, 0.1);
+            transition: all 0.2s ease-in-out;
+            font-size: 0.9rem; 
+            font-weight: 700;
+            background-color: #DBEAFE; /* Light Blue */
+            color: #1E40AF; /* Dark Blue Text */
+            border: 2px solid #93C5FD;
+        }
+
+        .target-square:hover {
+            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Central Card Styling */
+        #card-container {
+            grid-column: 2;
+            grid-row: 2;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            z-index: 10;
+        }
+
+        .card {
+            width: 90%;
+            height: 90%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            background-color: #ffffff;
+            border-radius: 15px; 
+            box-shadow: 0 6px 15px rgba(0, 0, 0, 0.3); 
+            cursor: grab;
+            transition: transform 0.3s ease-in-out, opacity 0.3s ease-in-out;
+            position: absolute;
+            padding: 30px; 
+            font-size: 1.5rem; 
+            user-select: none; /* Prevent text highlighting */
+        }
+        
+        .feedback-message {
+            position: absolute;
+            top: 10px;
+            font-weight: bold;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        
+        .visible {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-8" style="font-family: 'Inter', sans-serif;">
+    <!-- Centering Fix: Use mx-auto and max-w-[1000px] on the outer frame -->
+    <div class="bg-white p-10 rounded-xl shadow-2xl w-full main-frame mx-auto">
+        <h1 class="text-3xl font-extrabold text-blue-800 text-center mb-8">Which Phase Does The Action Sit In?</h1>
+        
+        <div id="status-display" class="h-10 text-center mb-6 text-xl font-bold"></div>
+
+        <div id="quiz-grid" class="mx-auto bg-gray-50 border border-gray-200 p-4 rounded-lg">
+            <!-- Target Squares are injected here -->
+            
+            <div id="card-container">
+                <!-- Card is injected here -->
+            </div>
+        </div>
+        
+        <div id="score-display" class="text-center mt-8 text-2xl font-semibold text-gray-700">Score: 0 / 15</div>
+    </div>
+
+    <script>
+        const phases = [
+            "Product Phase", "Fixtures Phase", "Settings Phase", 
+            "Reduce to Fit Phase", "Fill Out Phase", "Bands and Families Phase", 
+            "Positions Phase", "Results Phase", "Final Phase"
+        ];
+
+        const questions = [
+            { id: 1, text: "Define Multiple Bands", correctPhase: "Bands and Families Phase" },
+            { id: 2, text: "Exclude Products", correctPhase: "Product Phase" },
+            { id: 3, text: "Orientation", correctPhase: "Positions Phase" },
+            { id: 4, text: "Sort Positions Along Fixture", correctPhase: "Positions Phase" },
+            { id: 5, text: "Mirror", correctPhase: "Fixtures Phase" },
+            { id: 6, text: "Warnings and Score", correctPhase: "Settings Phase" },
+            { id: 7, text: "Custom Warnings", correctPhase: "Results Phase" },
+            { id: 8, text: "Copy Tags To Target", correctPhase: "Final Phase" },
+            { id: 9, text: "Boost Days Of Supply", correctPhase: "Fill Out Phase" },
+            { id: 10, text: "Adjust Fixtures", correctPhase: "Fixtures Phase" },
+            { id: 11, text: "Relax Case Multiple", correctPhase: "Reduce to Fit Phase" },
+            { id: 12, text: "Include Products", correctPhase: "Product Phase" },
+            { id: 13, text: "Fill Out", correctPhase: "Settings Phase" },
+            { id: 14, text: "Evaluate Results", correctPhase: "Results Phase" },
+            { id: 15, text: "Set Merchandising Style", correctPhase: "Positions Phase" }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        const grid = document.getElementById('quiz-grid');
+        const cardContainer = document.getElementById('card-container');
+        const statusDisplay = document.getElementById('status-display');
+        const scoreDisplay = document.getElementById('score-display');
+        
+        // --- Core Functions ---
+
+        function updateScoreDisplay() {
+            scoreDisplay.textContent = `Score: ${score} / ${questions.length}`;
+        }
+
+        function displayFeedback(message, isCorrect) {
+            statusDisplay.textContent = message;
+            statusDisplay.className = isCorrect ? 'h-10 text-center mb-6 text-xl font-bold text-green-600 visible' : 'h-10 text-center mb-6 text-xl font-bold text-red-600 visible';
+            
+            // Clear message after 1.5 seconds
+            setTimeout(() => {
+                statusDisplay.className = 'h-10 text-center mb-6 text-xl font-bold';
+            }, 1500);
+        }
+
+        function createTargetSquares() {
+            phases.forEach((phase, index) => {
+                const square = document.createElement('div');
+                square.className = 'target-square';
+                square.textContent = phase;
+                square.dataset.phase = phase; // Store the phase name for validation
+                
+                // Add event listeners for drop targets
+                square.addEventListener('dragover', (e) => {
+                    e.preventDefault(); // Allows the drop
+                    square.classList.add('shadow-lg', 'scale-105', 'bg-blue-200'); // Highlight on dragover
+                });
+
+                square.addEventListener('dragleave', () => {
+                    square.classList.remove('shadow-lg', 'scale-105', 'bg-blue-200');
+                });
+
+                square.addEventListener('drop', handleDrop);
+                
+                // Insert squares into the grid, skipping the center position (index 4)
+                if (index < 4) {
+                    grid.insertBefore(square, cardContainer);
+                } else if (index >= 4) {
+                    grid.appendChild(square);
+                }
+            });
+        }
+        
+        function createCard(question) {
+            const card = document.createElement('div');
+            card.id = 'current-card';
+            card.className = 'card shadow-xl bg-white text-gray-800 font-semibold transition-all duration-300';
+            card.textContent = question.text;
+            card.dataset.correctPhase = question.correctPhase; // Store the correct answer
+            card.draggable = true; // Make it draggable
+            
+            card.addEventListener('dragstart', handleDragStart);
+            cardContainer.innerHTML = '';
+            cardContainer.appendChild(card);
+        }
+
+        function loadNextQuestion() {
+            if (currentQuestionIndex < questions.length) {
+                createCard(questions[currentQuestionIndex]);
+            } else {
+                displayFeedback("Quiz finished! Final Score: " + score + " / " + questions.length, true);
+                cardContainer.innerHTML = `<p class="text-2xl font-bold text-gray-600">Quiz Complete!</p>`;
+            }
+            updateScoreDisplay();
+        }
+
+        // --- Event Handlers ---
+
+        function handleDragStart(e) {
+            // Store the ID of the dragged element
+            e.dataTransfer.setData('text/plain', e.target.id);
+            // Optional: Hide card briefly while dragging (transform for visual effect)
+            e.target.style.opacity = '0.7';
+            e.target.style.transform = 'scale(0.95)';
+        }
+
+        function handleDrop(e) {
+            e.preventDefault();
+            const droppedPhase = e.currentTarget.dataset.phase;
+            const cardElement = document.getElementById(e.dataTransfer.getData('text/plain'));
+            const correctPhase = cardElement.dataset.correctPhase;
+            const targetSquare = e.currentTarget; // Reference to the square element
+
+            // Reset initial drag visual effect on target square
+            targetSquare.classList.remove('shadow-lg', 'scale-105', 'bg-blue-200');
+
+            if (droppedPhase === correctPhase) {
+                // Correct Answer
+                score++;
+                displayFeedback("Correct!", true);
+                
+                // --- FIX: Add Green Flash ---
+                targetSquare.classList.add('bg-green-300');
+                setTimeout(() => {
+                    targetSquare.classList.remove('bg-green-300');
+                }, 1500);
+                // --- END FIX ---
+
+                // Quick transition before removal
+                cardElement.style.transform = 'scale(0.1)';
+                cardElement.style.opacity = '0';
+                
+                setTimeout(() => {
+                    currentQuestionIndex++;
+                    loadNextQuestion();
+                }, 300); // Wait for fade-out
+                
+            } else {
+                // Incorrect Answer - Do not show correct phase
+                displayFeedback("Try Again.", false);
+                
+                // Snap card back to center
+                cardElement.style.opacity = '1';
+                cardElement.style.transform = 'scale(1)';
+                
+                // Flash the target red briefly
+                targetSquare.classList.add('bg-red-300');
+                
+                // FIX: Remove red flash after 1.5 seconds
+                setTimeout(() => {
+                    targetSquare.classList.remove('bg-red-300');
+                }, 1500);
+            }
+            updateScoreDisplay();
+        }
+        
+        // --- Initialization ---
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            createTargetSquares();
+            loadNextQuestion();
+        });
+
+    </script>
+</body>
+</html>
